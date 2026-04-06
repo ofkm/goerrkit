@@ -8,21 +8,22 @@ import (
 	"testing"
 
 	"github.com/ofkm/goerrkit"
+	"github.com/ofkm/goerrkit/types"
 )
 
 func TestNewAndWrapPreserveContext(t *testing.T) {
 	root := goerrkit.New("database offline")
-	root = goerrkit.WithCode(root, goerrkit.CodeUnavailable)
+	root = goerrkit.WithCode(root, types.CodeUnavailable)
 	root = goerrkit.WithPublicMessage(root, "service unavailable")
-	root = goerrkit.WithMeta(root, goerrkit.Metadata{"component": "postgres"})
-	root = goerrkit.WithPublicMeta(root, goerrkit.Metadata{"retry_after": "30s"})
+	root = goerrkit.WithMeta(root, types.Metadata{"component": "postgres"})
+	root = goerrkit.WithPublicMeta(root, types.Metadata{"retry_after": "30s"})
 	root = goerrkit.WithRetryable(root, true)
 
 	wrapped := goerrkit.Wrap(root, "create user")
 	wrapped = goerrkit.WithOp(wrapped, "users.create")
 
-	if got := wrapped.Code(); got != goerrkit.CodeUnavailable {
-		t.Fatalf("Code() = %q, want %q", got, goerrkit.CodeUnavailable)
+	if got := wrapped.Code(); got != types.CodeUnavailable {
+		t.Fatalf("Code() = %q, want %q", got, types.CodeUnavailable)
 	}
 	if got := wrapped.PublicMessage(); got != "service unavailable" {
 		t.Fatalf("PublicMessage() = %q", got)
@@ -55,8 +56,8 @@ func TestNewAndWrapPreserveContext(t *testing.T) {
 
 func TestWrapPlainErrorCapturesStack(t *testing.T) {
 	wrapped := goerrkit.Wrap(errors.New("disk full"), "persist document")
-	if got := wrapped.Code(); got != goerrkit.CodeInternal {
-		t.Fatalf("Code() = %q, want %q", got, goerrkit.CodeInternal)
+	if got := wrapped.Code(); got != types.CodeInternal {
+		t.Fatalf("Code() = %q, want %q", got, types.CodeInternal)
 	}
 	if len(wrapped.Stack()) == 0 {
 		t.Fatalf("expected stack capture for wrapped plain error")
@@ -65,7 +66,7 @@ func TestWrapPlainErrorCapturesStack(t *testing.T) {
 
 func TestJoinSupportsErrorsIsAndAs(t *testing.T) {
 	sentinel := errors.New("sentinel")
-	first := goerrkit.WithCode(goerrkit.New("missing"), goerrkit.CodeNotFound)
+	first := goerrkit.WithCode(goerrkit.New("missing"), types.CodeNotFound)
 	joined := goerrkit.Join(first, sentinel)
 
 	if !errors.Is(joined, sentinel) {
@@ -76,17 +77,17 @@ func TestJoinSupportsErrorsIsAndAs(t *testing.T) {
 	if !errors.As(joined, &structured) {
 		t.Fatalf("errors.As(joined, *Error) = false, want true")
 	}
-	if structured.Code() != goerrkit.CodeInternal {
-		t.Fatalf("structured.Code() = %q, want %q", structured.Code(), goerrkit.CodeInternal)
+	if structured.Code() != types.CodeInternal {
+		t.Fatalf("structured.Code() = %q, want %q", structured.Code(), types.CodeInternal)
 	}
 }
 
 func TestWithHelpersNormalizePlainErrors(t *testing.T) {
-	err := goerrkit.WithCode(errors.New("boom"), goerrkit.CodeConflict)
+	err := goerrkit.WithCode(errors.New("boom"), types.CodeConflict)
 	err = goerrkit.WithPublicMessage(err, "already exists")
-	err = goerrkit.WithMeta(err, goerrkit.Metadata{"id": 7})
+	err = goerrkit.WithMeta(err, types.Metadata{"id": 7})
 
-	if got := goerrkit.CodeOf(err); got != goerrkit.CodeConflict {
+	if got := goerrkit.CodeOf(err); got != types.CodeConflict {
 		t.Fatalf("CodeOf(err) = %q", got)
 	}
 	if got := goerrkit.PublicMessageOf(err); got != "already exists" {
@@ -110,7 +111,7 @@ func TestPublicMessageDefaults(t *testing.T) {
 		},
 		{
 			name: "code derives words",
-			err:  goerrkit.WithCode(goerrkit.New("bad input"), goerrkit.CodeInvalidArgument),
+			err:  goerrkit.WithCode(goerrkit.New("bad input"), types.CodeInvalidArgument),
 			want: "invalid argument",
 		},
 		{
@@ -130,7 +131,7 @@ func TestPublicMessageDefaults(t *testing.T) {
 }
 
 func TestMetadataCopiesAreCallerSafe(t *testing.T) {
-	meta := goerrkit.Metadata{"attempt": 1}
+	meta := types.Metadata{"attempt": 1}
 	err := goerrkit.WithMeta(goerrkit.New("retry"), meta)
 	meta["attempt"] = 2
 
@@ -144,9 +145,9 @@ func TestMetadataCopiesAreCallerSafe(t *testing.T) {
 
 func TestConcurrentReadsAreSafe(t *testing.T) {
 	err := goerrkit.New("busy")
-	err = goerrkit.WithMeta(err, goerrkit.Metadata{"queue": "emails"})
-	err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{"job": "welcome"})
-	err = goerrkit.WithCode(err, goerrkit.CodeUnavailable)
+	err = goerrkit.WithMeta(err, types.Metadata{"queue": "emails"})
+	err = goerrkit.WithPublicMeta(err, types.Metadata{"job": "welcome"})
+	err = goerrkit.WithCode(err, types.CodeUnavailable)
 
 	var wg sync.WaitGroup
 	for i := 0; i < 32; i++ {

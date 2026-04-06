@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/ofkm/goerrkit"
 	httptransport "github.com/ofkm/goerrkit/transport/http"
+	"github.com/ofkm/goerrkit/types"
 )
 
 type requestIDKey struct{}
@@ -27,7 +28,7 @@ type Problem struct {
 	Status int                 `json:"status,omitempty"`
 	Detail string              `json:"detail,omitempty"`
 	Code   string              `json:"code,omitempty"`
-	Meta   goerrkit.Metadata   `json:"meta,omitempty"`
+	Meta   types.Metadata      `json:"meta,omitempty"`
 	Errors []*huma.ErrorDetail `json:"errors,omitempty"`
 }
 
@@ -129,14 +130,14 @@ func findUser(ctx context.Context, id string) (User, error) {
 		}, nil
 	case "404":
 		err := goerrkit.Wrap(sql.ErrNoRows, "lookup user")
-		err = goerrkit.WithCode(err, goerrkit.CodeNotFound)
+		err = goerrkit.WithCode(err, types.CodeNotFound)
 		err = goerrkit.WithPublicMessage(err, "user not found")
-		err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{
+		err = goerrkit.WithPublicMeta(err, types.Metadata{
 			"user_id": id,
 		})
 
 		if requestID, ok := ctx.Value(requestIDKey{}).(string); ok && requestID != "" {
-			err = goerrkit.WithMeta(err, goerrkit.Metadata{
+			err = goerrkit.WithMeta(err, types.Metadata{
 				"request_id": requestID,
 			})
 		}
@@ -144,7 +145,7 @@ func findUser(ctx context.Context, id string) (User, error) {
 		return User{}, err
 	default:
 		err := goerrkit.Wrap(errors.New("database temporarily unavailable"), "lookup user")
-		err = goerrkit.WithCode(err, goerrkit.CodeUnavailable)
+		err = goerrkit.WithCode(err, types.CodeUnavailable)
 		err = goerrkit.WithPublicMessage(err, "user lookup is temporarily unavailable")
 		err = goerrkit.WithRetryable(err, true)
 		return User{}, err
@@ -167,27 +168,27 @@ func toProblem(err error) huma.StatusError {
 	}
 }
 
-func codeFromStatus(status int) goerrkit.Code {
+func codeFromStatus(status int) types.Code {
 	switch status {
 	case http.StatusBadRequest, http.StatusUnprocessableEntity:
-		return goerrkit.CodeInvalidArgument
+		return types.CodeInvalidArgument
 	case http.StatusUnauthorized:
-		return goerrkit.CodeUnauthorized
+		return types.CodeUnauthorized
 	case http.StatusForbidden:
-		return goerrkit.CodeForbidden
+		return types.CodeForbidden
 	case http.StatusNotFound:
-		return goerrkit.CodeNotFound
+		return types.CodeNotFound
 	case http.StatusConflict:
-		return goerrkit.CodeConflict
+		return types.CodeConflict
 	case http.StatusRequestTimeout:
-		return goerrkit.CodeCanceled
+		return types.CodeCanceled
 	case http.StatusTooManyRequests:
-		return goerrkit.CodeRateLimited
+		return types.CodeRateLimited
 	case http.StatusServiceUnavailable:
-		return goerrkit.CodeUnavailable
+		return types.CodeUnavailable
 	case http.StatusGatewayTimeout:
-		return goerrkit.CodeTimeout
+		return types.CodeTimeout
 	default:
-		return goerrkit.CodeInternal
+		return types.CodeInternal
 	}
 }

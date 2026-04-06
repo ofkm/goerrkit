@@ -1,18 +1,12 @@
 package goerrkit
 
-import "runtime"
+import (
+	"runtime"
 
-// Frame describes a single stack frame.
-type Frame struct {
-	Function string
-	File     string
-	Line     int
-}
+	"github.com/ofkm/goerrkit/types"
+)
 
-// Stack is a captured call stack.
-type Stack []Frame
-
-func captureStack(skip int) Stack {
+func captureStack(skip int) types.Stack {
 	pcs := make([]uintptr, 32)
 	n := runtime.Callers(skip, pcs)
 	if n == 0 {
@@ -20,10 +14,10 @@ func captureStack(skip int) Stack {
 	}
 
 	frames := runtime.CallersFrames(pcs[:n])
-	stack := make(Stack, 0, n)
+	stack := make(types.Stack, 0, n)
 	for {
 		frame, more := frames.Next()
-		stack = append(stack, Frame{
+		stack = append(stack, types.Frame{
 			Function: frame.Function,
 			File:     frame.File,
 			Line:     frame.Line,
@@ -36,12 +30,12 @@ func captureStack(skip int) Stack {
 	return stack
 }
 
-func cloneStack(stack Stack) Stack {
+func cloneStack(stack types.Stack) types.Stack {
 	if len(stack) == 0 {
 		return nil
 	}
 
-	cloned := make(Stack, len(stack))
+	cloned := make(types.Stack, len(stack))
 	copy(cloned, stack)
 	return cloned
 }

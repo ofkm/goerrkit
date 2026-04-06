@@ -2,22 +2,21 @@ package goerrkit
 
 import (
 	"errors"
-)
 
-// Metadata stores structured error metadata.
-type Metadata map[string]any
+	"github.com/ofkm/goerrkit/types"
+)
 
 // Error is a structured error that remains compatible with the standard library
 // errors package.
 type Error struct {
 	message       string
-	code          Code
+	code          types.Code
 	publicMessage string
 	cause         error
 	op            string
-	meta          Metadata
-	publicMeta    Metadata
-	stack         Stack
+	meta          types.Metadata
+	publicMeta    types.Metadata
+	stack         types.Stack
 	retryable     bool
 }
 
@@ -25,7 +24,7 @@ type Error struct {
 func New(message string) *Error {
 	return &Error{
 		message: message,
-		code:    CodeInternal,
+		code:    types.CodeInternal,
 		stack:   captureStack(3),
 	}
 }
@@ -44,7 +43,7 @@ func Wrap(err error, message string) *Error {
 	}
 
 	if wrapped.code == "" {
-		wrapped.code = CodeInternal
+		wrapped.code = types.CodeInternal
 	}
 
 	if wrapped.message == "" {
@@ -80,13 +79,13 @@ func Join(errs ...error) *Error {
 
 	return &Error{
 		cause: errors.Join(filtered...),
-		code:  CodeInternal,
+		code:  types.CodeInternal,
 		stack: captureStack(3),
 	}
 }
 
 // WithCode annotates err with a code.
-func WithCode(err error, code Code) *Error {
+func WithCode(err error, code types.Code) *Error {
 	return normalize(err).WithCode(code)
 }
 
@@ -101,12 +100,12 @@ func WithOp(err error, op string) *Error {
 }
 
 // WithMeta merges internal metadata into err.
-func WithMeta(err error, meta Metadata) *Error {
+func WithMeta(err error, meta types.Metadata) *Error {
 	return normalize(err).WithMeta(meta)
 }
 
 // WithPublicMeta merges transport-safe metadata into err.
-func WithPublicMeta(err error, meta Metadata) *Error {
+func WithPublicMeta(err error, meta types.Metadata) *Error {
 	return normalize(err).WithPublicMeta(meta)
 }
 
@@ -121,7 +120,7 @@ func WithStack(err error) *Error {
 }
 
 // CodeOf extracts a code from err.
-func CodeOf(err error) Code {
+func CodeOf(err error) types.Code {
 	if err == nil {
 		return ""
 	}
@@ -129,7 +128,7 @@ func CodeOf(err error) Code {
 		return structured.Code()
 	}
 
-	return CodeInternal
+	return types.CodeInternal
 }
 
 // PublicMessageOf extracts the public-safe message from err.
@@ -143,11 +142,11 @@ func PublicMessageOf(err error) string {
 		return structured.PublicMessage()
 	}
 
-	return CodeInternal.publicMessage()
+	return types.CodeInternal.PublicMessage()
 }
 
 // MetaOf extracts internal metadata from err.
-func MetaOf(err error) Metadata {
+func MetaOf(err error) types.Metadata {
 	if err == nil {
 		return nil
 	}
@@ -161,7 +160,7 @@ func MetaOf(err error) Metadata {
 }
 
 // PublicMetaOf extracts public metadata from err.
-func PublicMetaOf(err error) Metadata {
+func PublicMetaOf(err error) types.Metadata {
 	if err == nil {
 		return nil
 	}
@@ -175,7 +174,7 @@ func PublicMetaOf(err error) Metadata {
 }
 
 // StackOf extracts a stack trace from err.
-func StackOf(err error) Stack {
+func StackOf(err error) types.Stack {
 	if err == nil {
 		return nil
 	}
@@ -218,7 +217,7 @@ func (e *Error) Unwrap() error {
 }
 
 // Code returns the structured error code.
-func (e *Error) Code() Code {
+func (e *Error) Code() types.Code {
 	if e == nil {
 		return ""
 	}
@@ -231,7 +230,7 @@ func (e *Error) Code() Code {
 	if e.message == "" && e.op == "" && len(e.meta) == 0 && len(e.publicMeta) == 0 && len(e.stack) == 0 {
 		return ""
 	}
-	return CodeInternal
+	return types.CodeInternal
 }
 
 // PublicMessage returns a safe message for callers or transport layers.
@@ -248,7 +247,7 @@ func (e *Error) PublicMessage() string {
 		return ""
 	}
 
-	return code.publicMessage()
+	return code.PublicMessage()
 }
 
 // Cause returns the wrapped cause.
@@ -268,7 +267,7 @@ func (e *Error) Op() string {
 }
 
 // Meta returns a copy of the internal metadata map.
-func (e *Error) Meta() Metadata {
+func (e *Error) Meta() types.Metadata {
 	if e == nil {
 		return nil
 	}
@@ -276,7 +275,7 @@ func (e *Error) Meta() Metadata {
 }
 
 // PublicMeta returns a copy of the public metadata map.
-func (e *Error) PublicMeta() Metadata {
+func (e *Error) PublicMeta() types.Metadata {
 	if e == nil {
 		return nil
 	}
@@ -284,7 +283,7 @@ func (e *Error) PublicMeta() Metadata {
 }
 
 // Stack returns a copy of the stack trace.
-func (e *Error) Stack() Stack {
+func (e *Error) Stack() types.Stack {
 	if e == nil {
 		return nil
 	}
@@ -300,7 +299,7 @@ func (e *Error) Retryable() bool {
 }
 
 // WithCode returns a copy of e with the provided code.
-func (e *Error) WithCode(code Code) *Error {
+func (e *Error) WithCode(code types.Code) *Error {
 	cloned := e.clone()
 	cloned.code = code
 	return cloned
@@ -321,14 +320,14 @@ func (e *Error) WithOp(op string) *Error {
 }
 
 // WithMeta returns a copy of e with merged internal metadata.
-func (e *Error) WithMeta(meta Metadata) *Error {
+func (e *Error) WithMeta(meta types.Metadata) *Error {
 	cloned := e.clone()
 	cloned.meta = mergeMetadata(cloned.meta, meta)
 	return cloned
 }
 
 // WithPublicMeta returns a copy of e with merged public metadata.
-func (e *Error) WithPublicMeta(meta Metadata) *Error {
+func (e *Error) WithPublicMeta(meta types.Metadata) *Error {
 	cloned := e.clone()
 	cloned.publicMeta = mergeMetadata(cloned.publicMeta, meta)
 	return cloned
@@ -390,7 +389,7 @@ func normalize(err error) *Error {
 	}
 
 	if normalized.code == "" {
-		normalized.code = CodeInternal
+		normalized.code = types.CodeInternal
 	}
 
 	return normalized
@@ -409,26 +408,26 @@ func structuredError(err error) *Error {
 	return nil
 }
 
-func cloneMetadata(meta Metadata) Metadata {
+func cloneMetadata(meta types.Metadata) types.Metadata {
 	if len(meta) == 0 {
 		return nil
 	}
 
-	cloned := make(Metadata, len(meta))
+	cloned := make(types.Metadata, len(meta))
 	for key, value := range meta {
 		cloned[key] = value
 	}
 	return cloned
 }
 
-func mergeMetadata(current Metadata, incoming Metadata) Metadata {
+func mergeMetadata(current types.Metadata, incoming types.Metadata) types.Metadata {
 	if len(incoming) == 0 {
 		return cloneMetadata(current)
 	}
 
 	merged := cloneMetadata(current)
 	if merged == nil {
-		merged = make(Metadata, len(incoming))
+		merged = make(types.Metadata, len(incoming))
 	}
 	for key, value := range incoming {
 		merged[key] = value

@@ -5,16 +5,17 @@ import (
 
 	"github.com/ofkm/goerrkit"
 	"github.com/ofkm/goerrkit/transport"
+	"github.com/ofkm/goerrkit/types"
 )
 
 func TestPayloadForUsesPublicFieldsOnly(t *testing.T) {
 	err := goerrkit.New("sql: password mismatch")
-	err = goerrkit.WithCode(err, goerrkit.CodeInternal)
-	err = goerrkit.WithMeta(err, goerrkit.Metadata{"dsn": "postgres://secret"})
-	err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{"request_id": "abc123"})
+	err = goerrkit.WithCode(err, types.CodeInternal)
+	err = goerrkit.WithMeta(err, types.Metadata{"dsn": "postgres://secret"})
+	err = goerrkit.WithPublicMeta(err, types.Metadata{"request_id": "abc123"})
 
 	payload := transport.PayloadFor(err)
-	if payload.Code != goerrkit.CodeInternal {
+	if payload.Code != types.CodeInternal {
 		t.Fatalf("payload.Code = %q", payload.Code)
 	}
 	if payload.Message != "internal error" {
@@ -31,10 +32,10 @@ func TestPayloadForUsesPublicFieldsOnly(t *testing.T) {
 func TestMapperMergesAttributes(t *testing.T) {
 	mapper := transport.NewMapper(
 		transport.WithDefaultAttributes(transport.Attributes{"family": "server"}),
-		transport.WithAttributes(goerrkit.CodeNotFound, transport.Attributes{"status": 404}),
+		transport.WithAttributes(types.CodeNotFound, transport.Attributes{"status": 404}),
 	)
 
-	err := goerrkit.WithCode(goerrkit.New("missing"), goerrkit.CodeNotFound)
+	err := goerrkit.WithCode(goerrkit.New("missing"), types.CodeNotFound)
 	mapping := mapper.Map(err)
 
 	if mapping.Attributes["family"] != "server" {

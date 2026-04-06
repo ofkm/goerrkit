@@ -9,27 +9,28 @@ import (
 
 	"github.com/ofkm/goerrkit"
 	httptransport "github.com/ofkm/goerrkit/transport/http"
+	"github.com/ofkm/goerrkit/types"
 )
 
 func TestStatusUsesDefaultMappings(t *testing.T) {
-	err := goerrkit.WithCode(goerrkit.New("missing"), goerrkit.CodeNotFound)
+	err := goerrkit.WithCode(goerrkit.New("missing"), types.CodeNotFound)
 	if got := httptransport.Status(err); got != http.StatusNotFound {
 		t.Fatalf("Status(err) = %d, want %d", got, http.StatusNotFound)
 	}
 }
 
 func TestStatusOverridesTakePrecedence(t *testing.T) {
-	err := goerrkit.WithCode(goerrkit.New("busy"), goerrkit.CodeUnavailable)
-	if got := httptransport.Status(err, httptransport.WithStatus(goerrkit.CodeUnavailable, http.StatusBadGateway)); got != http.StatusBadGateway {
+	err := goerrkit.WithCode(goerrkit.New("busy"), types.CodeUnavailable)
+	if got := httptransport.Status(err, httptransport.WithStatus(types.CodeUnavailable, http.StatusBadGateway)); got != http.StatusBadGateway {
 		t.Fatalf("Status(err) = %d, want %d", got, http.StatusBadGateway)
 	}
 }
 
 func TestResponseOnlyIncludesSafeFields(t *testing.T) {
 	err := goerrkit.New("password=secret")
-	err = goerrkit.WithCode(err, goerrkit.CodeInternal)
-	err = goerrkit.WithMeta(err, goerrkit.Metadata{"dsn": "postgres://secret"})
-	err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{"request_id": "abc"})
+	err = goerrkit.WithCode(err, types.CodeInternal)
+	err = goerrkit.WithMeta(err, types.Metadata{"dsn": "postgres://secret"})
+	err = goerrkit.WithPublicMeta(err, types.Metadata{"request_id": "abc"})
 
 	resp := httptransport.Response(err)
 	if resp.Status != http.StatusInternalServerError {
@@ -49,7 +50,7 @@ func TestResponseOnlyIncludesSafeFields(t *testing.T) {
 func TestWriteSerializesJSON(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	err := goerrkit.Wrap(errors.New("record missing"), "lookup")
-	err = goerrkit.WithCode(err, goerrkit.CodeNotFound)
+	err = goerrkit.WithCode(err, types.CodeNotFound)
 	err = goerrkit.WithPublicMessage(err, "user not found")
 
 	if writeErr := httptransport.Write(recorder, err); writeErr != nil {
@@ -73,7 +74,7 @@ func TestWriteSerializesJSON(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("json.Unmarshal() error = %v", err)
 	}
-	if resp.Error.Code != string(goerrkit.CodeNotFound) {
+	if resp.Error.Code != string(types.CodeNotFound) {
 		t.Fatalf("resp.Error.Code = %q", resp.Error.Code)
 	}
 	if resp.Error.Message != "user not found" {
@@ -83,8 +84,8 @@ func TestWriteSerializesJSON(t *testing.T) {
 
 func TestWriteFallsBackWhenPublicMetaCannotMarshal(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	err := goerrkit.WithCode(goerrkit.New("boom"), goerrkit.CodeInvalidArgument)
-	err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{"bad": func() {}})
+	err := goerrkit.WithCode(goerrkit.New("boom"), types.CodeInvalidArgument)
+	err = goerrkit.WithPublicMeta(err, types.Metadata{"bad": func() {}})
 
 	if writeErr := httptransport.Write(recorder, err); writeErr != nil {
 		t.Fatalf("Write returned error: %v", writeErr)
@@ -102,7 +103,7 @@ func TestWriteFallsBackWhenPublicMetaCannotMarshal(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("json.Unmarshal() error = %v", err)
 	}
-	if resp.Error.Code != string(goerrkit.CodeInternal) {
+	if resp.Error.Code != string(types.CodeInternal) {
 		t.Fatalf("resp.Error.Code = %q", resp.Error.Code)
 	}
 	if resp.Error.Message != "internal error" {

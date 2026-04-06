@@ -1,15 +1,18 @@
 package transport
 
-import "github.com/ofkm/goerrkit"
+import (
+	"github.com/ofkm/goerrkit"
+	"github.com/ofkm/goerrkit/types"
+)
 
 // Attributes stores transport-specific mapping data.
 type Attributes map[string]any
 
 // Payload is a transport-safe error body.
 type Payload struct {
-	Code    goerrkit.Code     `json:"code"`
-	Message string            `json:"message"`
-	Meta    goerrkit.Metadata `json:"meta,omitempty"`
+	Code    types.Code     `json:"code"`
+	Message string         `json:"message"`
+	Meta    types.Metadata `json:"meta,omitempty"`
 }
 
 // Mapping contains the serialized payload plus transport-specific attributes.
@@ -24,13 +27,13 @@ type Option func(*Mapper)
 // Mapper converts errors into transport payloads and attributes.
 type Mapper struct {
 	defaultAttributes Attributes
-	codeAttributes    map[goerrkit.Code]Attributes
+	codeAttributes    map[types.Code]Attributes
 }
 
 // NewMapper constructs a mapper with the provided options.
 func NewMapper(opts ...Option) Mapper {
 	mapper := Mapper{
-		codeAttributes: make(map[goerrkit.Code]Attributes),
+		codeAttributes: make(map[types.Code]Attributes),
 	}
 	for _, opt := range opts {
 		opt(&mapper)
@@ -39,10 +42,10 @@ func NewMapper(opts ...Option) Mapper {
 }
 
 // WithAttributes configures transport attributes for a code.
-func WithAttributes(code goerrkit.Code, attrs Attributes) Option {
+func WithAttributes(code types.Code, attrs Attributes) Option {
 	return func(mapper *Mapper) {
 		if mapper.codeAttributes == nil {
-			mapper.codeAttributes = make(map[goerrkit.Code]Attributes)
+			mapper.codeAttributes = make(map[types.Code]Attributes)
 		}
 		mapper.codeAttributes[code] = cloneAttributes(attrs)
 	}

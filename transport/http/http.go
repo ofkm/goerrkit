@@ -6,6 +6,7 @@ import (
 
 	"github.com/ofkm/goerrkit"
 	"github.com/ofkm/goerrkit/transport"
+	"github.com/ofkm/goerrkit/types"
 )
 
 // ErrorResponse is the JSON response shape emitted by Write.
@@ -18,24 +19,24 @@ type ErrorResponse struct {
 type Option func(*config)
 
 type config struct {
-	statuses map[goerrkit.Code]int
+	statuses map[types.Code]int
 }
 
-var defaultStatuses = map[goerrkit.Code]int{
-	goerrkit.CodeInvalidArgument: http.StatusBadRequest,
-	goerrkit.CodeNotFound:        http.StatusNotFound,
-	goerrkit.CodeConflict:        http.StatusConflict,
-	goerrkit.CodeUnauthorized:    http.StatusUnauthorized,
-	goerrkit.CodeForbidden:       http.StatusForbidden,
-	goerrkit.CodeTimeout:         http.StatusGatewayTimeout,
-	goerrkit.CodeCanceled:        http.StatusRequestTimeout,
-	goerrkit.CodeRateLimited:     http.StatusTooManyRequests,
-	goerrkit.CodeUnavailable:     http.StatusServiceUnavailable,
-	goerrkit.CodeInternal:        http.StatusInternalServerError,
+var defaultStatuses = map[types.Code]int{
+	types.CodeInvalidArgument: http.StatusBadRequest,
+	types.CodeNotFound:        http.StatusNotFound,
+	types.CodeConflict:        http.StatusConflict,
+	types.CodeUnauthorized:    http.StatusUnauthorized,
+	types.CodeForbidden:       http.StatusForbidden,
+	types.CodeTimeout:         http.StatusGatewayTimeout,
+	types.CodeCanceled:        http.StatusRequestTimeout,
+	types.CodeRateLimited:     http.StatusTooManyRequests,
+	types.CodeUnavailable:     http.StatusServiceUnavailable,
+	types.CodeInternal:        http.StatusInternalServerError,
 }
 
 // WithStatus overrides the HTTP status for a code.
-func WithStatus(code goerrkit.Code, status int) Option {
+func WithStatus(code types.Code, status int) Option {
 	return func(cfg *config) {
 		cfg.statuses[code] = status
 	}
@@ -85,7 +86,7 @@ func Write(w http.ResponseWriter, err error, opts ...Option) error {
 		resp = ErrorResponse{
 			Status: http.StatusInternalServerError,
 			Error: transport.Payload{
-				Code:    goerrkit.CodeInternal,
+				Code:    types.CodeInternal,
 				Message: "internal error",
 			},
 		}
@@ -102,7 +103,7 @@ func Write(w http.ResponseWriter, err error, opts ...Option) error {
 }
 
 func newConfig(opts ...Option) config {
-	statuses := make(map[goerrkit.Code]int, len(defaultStatuses))
+	statuses := make(map[types.Code]int, len(defaultStatuses))
 	for code, status := range defaultStatuses {
 		statuses[code] = status
 	}

@@ -7,13 +7,14 @@ import (
 	"github.com/ofkm/goerrkit"
 	"github.com/ofkm/goerrkit/transport"
 	httptransport "github.com/ofkm/goerrkit/transport/http"
+	"github.com/ofkm/goerrkit/types"
 )
 
 func Example_apiFlow() {
 	err := goerrkit.Wrap(errors.New("record missing"), "lookup user")
-	err = goerrkit.WithCode(err, goerrkit.CodeNotFound)
+	err = goerrkit.WithCode(err, types.CodeNotFound)
 	err = goerrkit.WithPublicMessage(err, "user not found")
-	err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{"user_id": "42"})
+	err = goerrkit.WithPublicMeta(err, types.Metadata{"user_id": "42"})
 
 	resp := httptransport.Response(err)
 	fmt.Println(resp.Status)
@@ -29,7 +30,7 @@ func Example_apiFlow() {
 
 func Example_workerFlow() {
 	err := goerrkit.New("queue temporarily unavailable")
-	err = goerrkit.WithCode(err, goerrkit.CodeUnavailable)
+	err = goerrkit.WithCode(err, types.CodeUnavailable)
 	err = goerrkit.WithRetryable(err, true)
 	err = goerrkit.WithOp(err, "jobs.dispatch")
 
@@ -44,7 +45,7 @@ func Example_workerFlow() {
 
 func Example_cliFlow() {
 	err := goerrkit.Wrap(errors.New("open config: no such file or directory"), "load config")
-	err = goerrkit.WithCode(err, goerrkit.CodeNotFound)
+	err = goerrkit.WithCode(err, types.CodeNotFound)
 
 	payload := transport.PayloadFor(err)
 	fmt.Println(payload.Code)
