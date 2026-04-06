@@ -3,8 +3,6 @@ title: Gin + Huma
 weight: 6
 ---
 
-# Gin + Huma
-
 This example shows a single Gin server that:
 
 - keeps normal Gin routes for simple endpoints like health checks

@@ -3,8 +3,6 @@ title: Examples
 weight: 4
 ---
 
-# Examples
-
 ## API handler
 
 ```go

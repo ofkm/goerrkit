@@ -3,8 +3,6 @@ title: Getting Started
 weight: 1
 ---
 
-# Getting Started
-
 `goerrkit` is designed to feel like normal Go error handling while making it easier to attach the information real systems need.
 
 ## Install

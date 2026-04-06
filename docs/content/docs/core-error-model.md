@@ -3,8 +3,6 @@ title: Core Error Model
 weight: 2
 ---
 
-# Core Error Model
-
 Every `*goerrkit.Error` can carry several layers of information:
 
 | Field | Purpose | Safe to expose |

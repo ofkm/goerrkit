@@ -3,8 +3,6 @@ title: API Reference
 weight: 5
 ---
 
-# API Reference
-
 ## Core constructors
 
 - `goerrkit.New(message string) *goerrkit.Error`

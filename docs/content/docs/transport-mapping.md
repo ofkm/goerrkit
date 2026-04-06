@@ -3,8 +3,6 @@ title: Transport Mapping
 weight: 3
 ---
 
-# Transport Mapping
-
 The `transport` package is the generic safe-output layer. It turns any error into a payload that only contains public fields.
 
 ## Generic payloads

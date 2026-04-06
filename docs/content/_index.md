@@ -16,9 +16,9 @@ Standard Go errors are excellent at composition, but most teams still end up han
 ## Built for the places errors get expensive
 
 {{< cards cols="3" >}}
-  {{< card link="/docs/transport-mapping/" title="APIs" subtitle="Map typed failures to HTTP responses without leaking internal messages or private metadata." icon="globe-alt" >}}
-  {{< card link="/docs/examples/" title="Workers" subtitle="Attach retryability, operation names, and diagnostics close to the failure point so queue behavior stays obvious." icon="server" >}}
-  {{< card link="/docs/examples/" title="CLIs" subtitle="Keep terminal output user-safe while preserving richer context for logs, debug output, and tests." icon="terminal" >}}
+{{< card link="/docs/transport-mapping/" title="APIs" subtitle="Map typed failures to HTTP responses without leaking internal messages or private metadata." icon="globe-alt" >}}
+{{< card link="/docs/examples/" title="Workers" subtitle="Attach retryability, operation names, and diagnostics close to the failure point so queue behavior stays obvious." icon="server" >}}
+{{< card link="/docs/examples/" title="CLIs" subtitle="Keep terminal output user-safe while preserving richer context for logs, debug output, and tests." icon="terminal" >}}
 {{< /cards >}}
 
 ## Core shape
@@ -43,7 +43,7 @@ _ = httptransport.Write(w, err)
 ## Documentation path
 
 {{< cards cols="3" >}}
-  {{< card link="/docs/getting-started/" title="Getting Started" subtitle="Install the module and create your first structured error in a few lines." icon="sparkles" >}}
-  {{< card link="/docs/core-error-model/" title="Core Error Model" subtitle="Learn how codes, messages, metadata, stacks, and causes fit together." icon="template" >}}
-  {{< card link="/docs/transport-mapping/" title="Transport Mapping" subtitle="Use safe payloads, generic transport attributes, and HTTP response helpers." icon="arrow-right" >}}
+{{< card link="/docs/getting-started/" title="Getting Started" subtitle="Install the module and create your first structured error in a few lines." icon="sparkles" >}}
+{{< card link="/docs/core-error-model/" title="Core Error Model" subtitle="Learn how codes, messages, metadata, stacks, and causes fit together." icon="template" >}}
+{{< card link="/docs/transport-mapping/" title="Transport Mapping" subtitle="Use safe payloads, generic transport attributes, and HTTP response helpers." icon="arrow-right" >}}
 {{< /cards >}}
