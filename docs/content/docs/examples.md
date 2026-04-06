@@ -7,15 +7,17 @@ These examples show realistic patterns, not minimal toy snippets. Each one demon
 
 ## API handler
 
-A handler that wraps a DB error, annotates it once in the data layer, and lets the response layer read from it without any extra branching:
+A handler that wraps a DB error, annotates it once in the data layer, and lets the response layer read from it without any extra branching. Method chaining keeps annotation compact and readable:
 
 ```go
 import (
+    "context"
     "database/sql"
     "encoding/json"
     "net/http"
 
     "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
     httptransport "github.com/ofkm/goerrkit/transport/http"
 )
 
@@ -26,12 +28,11 @@ func findUser(ctx context.Context, id string) (User, error) {
     var u User
     if err := row.Scan(&u.ID, &u.Name); err != nil {
         if errors.Is(err, sql.ErrNoRows) {
-            e := goerrkit.Wrap(err, "scan user row")
-            e = goerrkit.WithCode(e, goerrkit.CodeNotFound)
-            e = goerrkit.WithPublicMessage(e, "user not found")
-            e = goerrkit.WithPublicMeta(e, goerrkit.Metadata{"user_id": id})
-            e = goerrkit.WithMeta(e, goerrkit.Metadata{"query": "SELECT id, name FROM users"})
-            return User{}, e
+            return User{}, goerrkit.Wrap(err, "scan user row").
+                WithCode(types.CodeNotFound).
+                WithPublicMessage("user not found").
+                WithPublicMeta(types.Metadata{"user_id": id}).
+                WithMeta(types.Metadata{"query": "SELECT id, name FROM users"})
         }
         return User{}, goerrkit.Wrap(err, "scan user row")
     }
@@ -72,6 +73,7 @@ Workers need to know whether to retry before deciding what to do with a failed j
 ```go
 import (
     "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
 )
 
 type Job struct {
@@ -82,15 +84,14 @@ type Job struct {
 
 func processJob(ctx context.Context, job Job) error {
     if err := callExternalService(ctx, job.Data); err != nil {
-        e := goerrkit.Wrap(err, "call external service")
-        e = goerrkit.WithCode(e, goerrkit.CodeUnavailable)
-        e = goerrkit.WithRetryable(e, true) // transient — safe to retry
-        e = goerrkit.WithOp(e, "jobs.process")
-        e = goerrkit.WithMeta(e, goerrkit.Metadata{
-            "job_id": job.ID,
-            "queue":  job.Queue,
-        })
-        return e
+        return goerrkit.Wrap(err, "call external service").
+            WithCode(types.CodeUnavailable).
+            WithRetryable(true). // transient — safe to retry
+            WithOp("jobs.process").
+            WithMeta(types.Metadata{
+                "job_id": job.ID,
+                "queue":  job.Queue,
+            })
     }
     return nil
 }
@@ -124,17 +125,17 @@ import (
     "os"
 
     "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
     "github.com/ofkm/goerrkit/transport"
 )
 
 func run() error {
     cfg, err := os.ReadFile("config.yaml")
     if err != nil {
-        e := goerrkit.Wrap(err, "read config file")
-        e = goerrkit.WithCode(e, goerrkit.CodeNotFound)
-        e = goerrkit.WithPublicMessage(e, "config.yaml not found — run `init` first")
-        e = goerrkit.WithMeta(e, goerrkit.Metadata{"path": "config.yaml"})
-        return e
+        return goerrkit.Wrap(err, "read config file").
+            WithCode(types.CodeNotFound).
+            WithPublicMessage("config.yaml not found — run `init` first").
+            WithMeta(types.Metadata{"path": "config.yaml"})
     }
     _ = cfg
     return nil
@@ -164,15 +165,20 @@ func main() {
 Read `CodeOf` anywhere in the call stack to branch without importing internal packages or defining sentinel errors:
 
 ```go
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
 func handleServiceError(err error) {
     switch goerrkit.CodeOf(err) {
-    case goerrkit.CodeNotFound:
+    case types.CodeNotFound:
         log.Println("resource missing, skipping")
-    case goerrkit.CodeUnavailable:
+    case types.CodeUnavailable:
         if e, ok := err.(*goerrkit.Error); ok && e.Retryable() {
             schedule.RetryAfter(30 * time.Second)
         }
-    case goerrkit.CodeInvalidArgument:
+    case types.CodeInvalidArgument:
         log.Printf("bad request: %s", goerrkit.PublicMessageOf(err))
     default:
         log.Printf("unexpected error: %v", err)
@@ -186,29 +192,27 @@ func handleServiceError(err error) {
 `Join` preserves `errors.Is` and `errors.As` across all combined errors:
 
 ```go
-var (
-    errNameEmpty  = errors.New("name is required")
-    errEmailEmpty = errors.New("email is required")
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
 )
 
 func validate(input Input) error {
     var errs []error
     if input.Name == "" {
-        errs = append(errs, goerrkit.WithCode(goerrkit.New("name is required"), goerrkit.CodeInvalidArgument))
+        errs = append(errs, goerrkit.New("name is required").WithCode(types.CodeInvalidArgument))
     }
     if input.Email == "" {
-        errs = append(errs, goerrkit.WithCode(goerrkit.New("email is required"), goerrkit.CodeInvalidArgument))
+        errs = append(errs, goerrkit.New("email is required").WithCode(types.CodeInvalidArgument))
     }
     return goerrkit.Join(errs...)
 }
 
 err := validate(Input{})
 
-// errors.Is still works through the join.
-fmt.Println(errors.Is(err, errNameEmpty))  // false — different instances
-// Use errors.As to get the structured error.
+// errors.As to get the structured error.
 var structured *goerrkit.Error
-fmt.Println(errors.As(err, &structured))   // true
+fmt.Println(errors.As(err, &structured)) // true
 ```
 
 ## Layered context across packages
@@ -216,6 +220,11 @@ fmt.Println(errors.As(err, &structured))   // true
 Show how context accumulates naturally as an error moves up through layers:
 
 ```go
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
 // Package: storage
 func (s *Store) Get(ctx context.Context, id string) (Item, error) {
     row, err := s.db.QueryRowContext(ctx, query, id).Scan(...)
@@ -229,10 +238,7 @@ func (s *Store) Get(ctx context.Context, id string) (Item, error) {
 func (svc *Service) GetItem(ctx context.Context, id string) (Item, error) {
     item, err := svc.store.Get(ctx, id)
     if err != nil {
-        return Item{}, goerrkit.WithCode(
-            goerrkit.Wrap(err, "service.GetItem"),
-            goerrkit.CodeNotFound,
-        )
+        return Item{}, goerrkit.Wrap(err, "service.GetItem").WithCode(types.CodeNotFound)
     }
     return item, nil
 }
@@ -251,6 +257,58 @@ func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
     }
     json.NewEncoder(w).Encode(item)
 }
+```
+
+## Must, Try, and Catch
+
+Three generic helpers cut down the boilerplate for the most common `if err != nil` patterns.
+
+### `Must` — fail fast at startup
+
+Use `Must` for initialization that cannot reasonably continue on failure. It panics with a structured `*goerrkit.Error`, preserving a stack trace, so you get useful output rather than a nil dereference later:
+
+```go
+import (
+    "os"
+    "strconv"
+
+    "github.com/ofkm/goerrkit"
+)
+
+func main() {
+    // Panics immediately with a structured error if PORT is not a valid integer.
+    port := goerrkit.Must(strconv.Atoi(os.Getenv("PORT")))
+
+    // Config and DB setup follow the same pattern.
+    cfg  := goerrkit.Must(config.Load("app.yaml"))
+    db   := goerrkit.Must(sql.Open("postgres", cfg.DSN))
+
+    startServer(port, db)
+}
+```
+
+### `Try` — ok-idiom without the error variable
+
+Use `Try` when you only need to know whether a call succeeded and do not need to inspect the error:
+
+```go
+user, ok := goerrkit.Try(store.Find(id))
+if !ok {
+    return defaultUser
+}
+// use user...
+```
+
+### `Catch` — fallback values
+
+Use `Catch` when a sensible default exists so you can avoid an `if` block entirely:
+
+```go
+// Returns "anonymous" if the lookup fails.
+displayName := goerrkit.Catch(func() (string, error) { return store.UserName(id) }, "anonymous")
+
+// Returns 0 if parsing fails.
+count := goerrkit.Catch(func() (int, error) { return strconv.Atoi(r.URL.Query().Get("count")) }, 0)
 ```
 
 ## Gin + Huma

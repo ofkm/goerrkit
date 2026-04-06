@@ -24,12 +24,17 @@ Every `*goerrkit.Error` is a structured value with multiple independent fields. 
 Use `New` when there is no underlying error to wrap. A stack trace is captured automatically.
 
 ```go
-err := goerrkit.New("queue temporarily unavailable")
-err = goerrkit.WithCode(err, goerrkit.CodeUnavailable)
-err = goerrkit.WithRetryable(err, true)
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
 
-fmt.Println(err.Error())    // queue temporarily unavailable
-fmt.Println(err.Code())     // unavailable
+err := goerrkit.New("queue temporarily unavailable").
+    WithCode(types.CodeUnavailable).
+    WithRetryable(true)
+
+fmt.Println(err.Error())     // queue temporarily unavailable
+fmt.Println(err.Code())      // unavailable
 fmt.Println(err.Retryable()) // true
 ```
 
@@ -38,24 +43,32 @@ fmt.Println(err.Retryable()) // true
 Use `Wrap` when you are calling code that already returned an error and want to annotate it with where it came from. The cause is preserved for `errors.Is` / `errors.As`.
 
 ```go
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
 user, err := db.FindUser(ctx, id)
 if err != nil {
-	wrapped := goerrkit.Wrap(err, "find user")
-	wrapped = goerrkit.WithCode(wrapped, goerrkit.CodeNotFound)
-	wrapped = goerrkit.WithOp(wrapped, "users.get")
-	return wrapped
+	return goerrkit.Wrap(err, "find user").
+		WithCode(types.CodeNotFound).
+		WithOp("users.get")
 }
 ```
 
 **`Wrap` propagates context from a structured inner error.** If the cause is already a `*goerrkit.Error`, the outer error inherits its `Code`, `PublicMessage`, `PublicMeta`, `Meta`, and `Retryable` values — unless you override them explicitly. This means you can annotate an error in a data layer and trust those annotations to survive wrapping at every layer above it:
 
 ```go
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
 // data layer
 func findUser(ctx context.Context, id string) (User, error) {
-	err := goerrkit.Wrap(sql.ErrNoRows, "db scan")
-	err = goerrkit.WithCode(err, goerrkit.CodeNotFound)
-	err = goerrkit.WithPublicMessage(err, "user not found")
-	return User{}, err
+	return User{}, goerrkit.Wrap(sql.ErrNoRows, "db scan").
+		WithCode(types.CodeNotFound).
+		WithPublicMessage("user not found")
 }
 
 // service layer — just adds operation context
@@ -82,10 +95,17 @@ func handler(w http.ResponseWriter, r *http.Request) {
 `Join` wraps multiple errors into one and remains compatible with `errors.Is` and `errors.As`:
 
 ```go
-validationErrs := goerrkit.Join(errNameRequired, errEmailInvalid)
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
 
-fmt.Println(errors.Is(validationErrs, errNameRequired)) // true
-fmt.Println(validationErrs.Code())                      // internal
+validationErrs := goerrkit.Join(
+    goerrkit.New("name is required").WithCode(types.CodeInvalidArgument),
+    goerrkit.New("email is invalid").WithCode(types.CodeInvalidArgument),
+)
+
+fmt.Println(validationErrs.Code()) // internal
 ```
 
 ## Built-in codes
@@ -103,13 +123,14 @@ fmt.Println(validationErrs.Code())                      // internal
 | `unavailable`      | The service or dependency is temporarily unavailable |
 | `internal`         | An unexpected internal failure                       |
 
-You can also define custom codes — any `goerrkit.Code` string is valid:
+You can also define custom codes — any `types.Code` string is valid:
 
 ```go
-const CodePaymentDeclined goerrkit.Code = "payment_declined"
+import "github.com/ofkm/goerrkit/types"
 
-err := goerrkit.New("card declined")
-err = goerrkit.WithCode(err, CodePaymentDeclined)
+const CodePaymentDeclined types.Code = "payment_declined"
+
+err := goerrkit.New("card declined").WithCode(CodePaymentDeclined)
 ```
 
 ## Checking errors by code
@@ -117,11 +138,13 @@ err = goerrkit.WithCode(err, CodePaymentDeclined)
 Use `goerrkit.CodeOf` to branch on error type anywhere in the call stack:
 
 ```go
+import "github.com/ofkm/goerrkit/types"
+
 err := service.GetUser(ctx, id)
 switch goerrkit.CodeOf(err) {
-case goerrkit.CodeNotFound:
+case types.CodeNotFound:
 	// 404
-case goerrkit.CodeUnavailable:
+case types.CodeUnavailable:
 	// 503 — maybe retry
 default:
 	// 500
@@ -138,17 +161,20 @@ Every error has two message layers:
 If you do not call `WithPublicMessage`, the public message falls back to a human-readable version of the code (e.g. `not found`, `rate limited`). For `internal`, the fallback is always `"internal error"` — a deliberate safety net against leaking implementation details.
 
 ```go
-err := goerrkit.New("pq: relation \"users\" does not exist") // raw DB message
-err = goerrkit.WithCode(err, goerrkit.CodeInternal)
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
+err := goerrkit.New("pq: relation \"users\" does not exist").WithCode(types.CodeInternal)
 // PublicMessage falls back to "internal error" — the raw DB message is never exposed.
 
-err2 := goerrkit.New("requested item not in stock")
-err2 = goerrkit.WithCode(err2, goerrkit.CodeNotFound)
+err2 := goerrkit.New("requested item not in stock").WithCode(types.CodeNotFound)
 // PublicMessage falls back to "not found" — already safe.
 
-err3 := goerrkit.New("item out of stock")
-err3 = goerrkit.WithCode(err3, goerrkit.CodeNotFound)
-err3 = goerrkit.WithPublicMessage(err3, "this item is currently out of stock")
+err3 := goerrkit.New("item out of stock").
+    WithCode(types.CodeNotFound).
+    WithPublicMessage("this item is currently out of stock")
 // Explicit PublicMessage takes precedence.
 ```
 
@@ -160,16 +186,21 @@ The same separation applies to metadata:
 - `WithPublicMeta` — attaches data that is safe to include in responses, such as resource IDs.
 
 ```go
-err := goerrkit.Wrap(dbErr, "lookup order")
-err = goerrkit.WithCode(err, goerrkit.CodeNotFound)
-err = goerrkit.WithPublicMessage(err, "order not found")
-err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{
-	"order_id": orderID,  // safe to return to the caller
-})
-err = goerrkit.WithMeta(err, goerrkit.Metadata{
-	"db_query":  query,   // internal only — goes to logs
-	"tenant_id": tenantID,
-})
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
+err := goerrkit.Wrap(dbErr, "lookup order").
+    WithCode(types.CodeNotFound).
+    WithPublicMessage("order not found").
+    WithPublicMeta(types.Metadata{
+        "order_id": orderID,  // safe to return to the caller
+    }).
+    WithMeta(types.Metadata{
+        "db_query":  query,   // internal only — goes to logs
+        "tenant_id": tenantID,
+    })
 ```
 
 ## Stack traces
@@ -188,9 +219,14 @@ for _, frame := range stack {
 `WithRetryable` sets a hint that this failure may succeed if tried again. Workers and queue consumers can check it before deciding whether to nack or dead-letter a message:
 
 ```go
-err := goerrkit.New("upstream timeout")
-err = goerrkit.WithCode(err, goerrkit.CodeUnavailable)
-err = goerrkit.WithRetryable(err, true)
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
+err := goerrkit.New("upstream timeout").
+    WithCode(types.CodeUnavailable).
+    WithRetryable(true)
 
 if err.Retryable() {
 	queue.Nack(msg) // re-queue

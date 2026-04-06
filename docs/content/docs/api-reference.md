@@ -5,23 +5,29 @@ weight: 5
 
 ## Types
 
-### `goerrkit.Code`
+Core value types live in the `github.com/ofkm/goerrkit/types` sub-package so you can import them independently of the error constructors.
+
+```go
+import "github.com/ofkm/goerrkit/types"
+```
+
+### `types.Code`
 
 A string type representing the category of an error. Use the built-in constants or define your own:
 
 ```go
-const CodePaymentDeclined goerrkit.Code = "payment_declined"
+const CodePaymentDeclined types.Code = "payment_declined"
 ```
 
-**Built-in constants:** `CodeInvalidArgument`, `CodeNotFound`, `CodeConflict`, `CodeUnauthorized`, `CodeForbidden`, `CodeTimeout`, `CodeCanceled`, `CodeRateLimited`, `CodeUnavailable`, `CodeInternal`.
+**Built-in constants:** `types.CodeInvalidArgument`, `types.CodeNotFound`, `types.CodeConflict`, `types.CodeUnauthorized`, `types.CodeForbidden`, `types.CodeTimeout`, `types.CodeCanceled`, `types.CodeRateLimited`, `types.CodeUnavailable`, `types.CodeInternal`.
 
-### `goerrkit.Metadata`
+### `types.Metadata`
 
-An alias for `map[string]any`. Copies are made on read and write to avoid accidental mutation.
+`map[string]any`. Copies are made on read and write to avoid accidental mutation.
 
-### `goerrkit.Stack`
+### `types.Stack` and `types.Frame`
 
-A slice of `goerrkit.Frame` values representing a captured call stack:
+A slice of `types.Frame` values representing a captured call stack:
 
 ```go
 type Frame struct {
@@ -68,7 +74,9 @@ fmt.Println(errors.Is(joined, errB)) // true
 
 ## Package-level annotation helpers
 
-These helpers accept any `error` and return a `*goerrkit.Error`. Plain errors are normalized automatically. They are equivalent to calling the corresponding method on a `*goerrkit.Error` directly.
+These helpers accept any `error` and return a `*goerrkit.Error`. Plain errors are normalized automatically.
+
+> **Tip:** You can also call these as methods directly on `*goerrkit.Error` for a fluent chaining style — see [Method chaining](#method-chaining) below.
 
 ### `goerrkit.WithCode(err error, code Code) *goerrkit.Error`
 
@@ -97,6 +105,44 @@ Marks whether the error is expected to succeed if retried.
 ### `goerrkit.WithStack(err error) *goerrkit.Error`
 
 Forces a fresh stack capture, replacing the existing one. Useful when you re-surface a cached or pre-built error at the actual call site.
+
+---
+
+## Generic helpers
+
+Three generic helper functions eliminate the most common `if err != nil` boilerplate patterns.
+
+### `goerrkit.Must[T any](v T, err error) T`
+
+Returns `v` if `err` is nil. Panics with a structured `*goerrkit.Error` if `err` is non-nil. Use at initialization time where a failure is unrecoverable.
+
+```go
+// Panics immediately with a structured error if the file cannot be parsed.
+cfg := goerrkit.Must(config.Load("app.yaml"))
+
+// Works for any return type — DB connections, parsed values, etc.
+port := goerrkit.Must(strconv.Atoi(os.Getenv("PORT")))
+```
+
+### `goerrkit.Try[T any](v T, err error) (T, bool)`
+
+Returns `(v, true)` on success and `(zero, false)` on error. Use when you only need a boolean sentinel and do not need to propagate the error further.
+
+```go
+user, ok := goerrkit.Try(store.Find(id))
+if !ok {
+    return defaultUser
+}
+```
+
+### `goerrkit.Catch[T any](fn func() (T, error), fallback T) T`
+
+Calls `fn` and returns its value if err is nil; otherwise returns `fallback`. Use when a sensible default exists so you can avoid an `if` block entirely.
+
+```go
+name := goerrkit.Catch(func() (string, error) { return store.UserName(id) }, "anonymous")
+count := goerrkit.Catch(func() (int, error) { return strconv.Atoi(r.URL.Query().Get("count")) }, 0)
+```
 
 ---
 
@@ -130,27 +176,44 @@ Returns the captured stack. Returns `nil` for plain errors.
 
 All methods are nil-safe.
 
-| Method                   | Returns                   | Notes                                           |
-| ------------------------ | ------------------------- | ----------------------------------------------- |
-| `Error() string`         | Full internal error chain | Includes `Op`, `Message`, and cause recursively |
-| `Unwrap() error`         | Underlying cause          | Used by `errors.Is` / `errors.As`               |
-| `Code() Code`            | Error code                | Falls back to cause's code, then `CodeInternal` |
-| `PublicMessage() string` | Caller-safe message       | Falls back to code's readable form              |
-| `Cause() error`          | Wrapped error             | The value passed to `Wrap`                      |
-| `Op() string`            | Operation name            | Set via `WithOp`                                |
-| `Meta() Metadata`        | Internal metadata         | Copy — safe to read and modify                  |
-| `PublicMeta() Metadata`  | Public metadata           | Copy — safe to read and modify                  |
-| `Stack() Stack`          | Captured frames           | Copy — safe to read                             |
-| `Retryable() bool`       | Retry hint                | Set via `WithRetryable`                         |
+| Method                        | Returns                   | Notes                                           |
+| ----------------------------- | ------------------------- | ----------------------------------------------- |
+| `Error() string`              | Full internal error chain | Includes `Op`, `Message`, and cause recursively |
+| `Unwrap() error`              | Underlying cause          | Used by `errors.Is` / `errors.As`               |
+| `Code() types.Code`           | Error code                | Falls back to cause's code, then `CodeInternal` |
+| `PublicMessage() string`      | Caller-safe message       | Falls back to code's readable form              |
+| `Cause() error`               | Wrapped error             | The value passed to `Wrap`                      |
+| `Op() string`                 | Operation name            | Set via `WithOp`                                |
+| `Meta() types.Metadata`       | Internal metadata         | Copy — safe to read and modify                  |
+| `PublicMeta() types.Metadata` | Public metadata           | Copy — safe to read and modify                  |
+| `Stack() types.Stack`         | Captured frames           | Copy — safe to read                             |
+| `Retryable() bool`            | Retry hint                | Set via `WithRetryable`                         |
 
-Method-chaining versions are also available on `*goerrkit.Error` directly:
+### Method chaining {#method-chaining}
+
+Every `With*` annotation is available as a method directly on `*goerrkit.Error`, returning `*goerrkit.Error` so calls chain fluently. This eliminates the repeated `err = goerrkit.WithX(err, ...)` pattern:
 
 ```go
-err := goerrkit.New("not found").
-    WithCode(goerrkit.CodeNotFound).
-    WithPublicMessage("item not found").
+import (
+    "github.com/ofkm/goerrkit"
+    "github.com/ofkm/goerrkit/types"
+)
+
+// Package-level helper style (any error accepted)
+err := goerrkit.WithCode(
+    goerrkit.Wrap(sql.ErrNoRows, "lookup user"),
+    types.CodeNotFound,
+)
+
+// Method chaining style (preferred when starting from New or Wrap)
+err := goerrkit.Wrap(sql.ErrNoRows, "lookup user").
+    WithCode(types.CodeNotFound).
+    WithPublicMessage("user not found").
+    WithPublicMeta(types.Metadata{"user_id": id}).
     WithRetryable(false)
 ```
+
+Both styles produce identical results. Chaining is more concise when you are annotating a freshly created or wrapped error. The package-level helpers are preferable when you receive a plain `error` from a third-party and want to annotate it without a type assertion.
 
 ---
 

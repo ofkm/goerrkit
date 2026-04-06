@@ -4,8 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"os"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humagin"
@@ -117,8 +120,20 @@ func main() {
 		}, nil
 	})
 
-	log.Println("Gin + Huma example listening on :8888")
-	log.Fatal(router.Run(":8888"))
+	log.Printf("Gin + Huma example listening on %s", addr())
+	log.Fatal(router.Run(addr()))
+}
+
+// addr reads PORT from the environment and panics via goerrkit.Must if the
+// value is present but not a valid integer — fail fast at startup rather than
+// silently ignoring bad config.
+func addr() string {
+	portStr := os.Getenv("PORT")
+	if portStr == "" {
+		return ":8888"
+	}
+	port := goerrkit.Must(strconv.Atoi(portStr))
+	return fmt.Sprintf(":%d", port)
 }
 
 func findUser(ctx context.Context, id string) (User, error) {
@@ -129,25 +144,21 @@ func findUser(ctx context.Context, id string) (User, error) {
 			Name: "Ada Lovelace",
 		}, nil
 	case "404":
-		err := goerrkit.Wrap(sql.ErrNoRows, "lookup user")
-		err = goerrkit.WithCode(err, types.CodeNotFound)
-		err = goerrkit.WithPublicMessage(err, "user not found")
-		err = goerrkit.WithPublicMeta(err, types.Metadata{
-			"user_id": id,
-		})
+		err := goerrkit.Wrap(sql.ErrNoRows, "lookup user").
+			WithCode(types.CodeNotFound).
+			WithPublicMessage("user not found").
+			WithPublicMeta(types.Metadata{"user_id": id})
 
 		if requestID, ok := ctx.Value(requestIDKey{}).(string); ok && requestID != "" {
-			err = goerrkit.WithMeta(err, types.Metadata{
-				"request_id": requestID,
-			})
+			err = err.WithMeta(types.Metadata{"request_id": requestID})
 		}
 
 		return User{}, err
 	default:
-		err := goerrkit.Wrap(errors.New("database temporarily unavailable"), "lookup user")
-		err = goerrkit.WithCode(err, types.CodeUnavailable)
-		err = goerrkit.WithPublicMessage(err, "user lookup is temporarily unavailable")
-		err = goerrkit.WithRetryable(err, true)
+		err := goerrkit.Wrap(errors.New("database temporarily unavailable"), "lookup user").
+			WithCode(types.CodeUnavailable).
+			WithPublicMessage("user lookup is temporarily unavailable").
+			WithRetryable(true)
 		return User{}, err
 	}
 }

@@ -32,20 +32,15 @@ import (
 	"database/sql"
 
 	"github.com/ofkm/goerrkit"
+	"github.com/ofkm/goerrkit/types"
 )
 
 func main() {
-	// Wrap the underlying DB error with a meaningful context message.
-	err := goerrkit.Wrap(sql.ErrNoRows, "lookup user")
-
-	// Annotate: what kind of failure is this?
-	err = goerrkit.WithCode(err, goerrkit.CodeNotFound)
-
-	// Annotate: what message is safe to expose to the caller?
-	err = goerrkit.WithPublicMessage(err, "user not found")
-
-	// Annotate: what metadata is safe to expose?
-	err = goerrkit.WithPublicMeta(err, goerrkit.Metadata{"user_id": "42"})
+	// Wrap the underlying DB error and annotate it in one fluent chain.
+	err := goerrkit.Wrap(sql.ErrNoRows, "lookup user").
+		WithCode(types.CodeNotFound).
+		WithPublicMessage("user not found").
+		WithPublicMeta(types.Metadata{"user_id": "42"})
 
 	// The internal Error() string includes the full chain.
 	fmt.Println(err.Error())         // lookup user: sql: no rows in result set
@@ -57,6 +52,15 @@ func main() {
 ```
 
 The underlying `sql.ErrNoRows` is preserved and reachable with `errors.Is` and `errors.As`. The public message and metadata are only exposed when you explicitly call `WithPublicMessage` or `WithPublicMeta`.
+
+You can also use the package-level helpers if you receive a plain `error` and need to annotate it without a type assertion:
+
+```go
+err = goerrkit.WithCode(err, types.CodeNotFound)
+err = goerrkit.WithPublicMessage(err, "user not found")
+```
+
+Both styles produce identical results.
 
 ## Sending the error over HTTP
 
@@ -94,7 +98,12 @@ The raw `sql.ErrNoRows` message never leaves the server.
 `goerrkit` errors are fully compatible with the standard library:
 
 ```go
-import "database/sql"
+import (
+	"database/sql"
+
+	"github.com/ofkm/goerrkit"
+	"github.com/ofkm/goerrkit/types"
+)
 
 err := goerrkit.Wrap(sql.ErrNoRows, "lookup user")
 
@@ -106,6 +115,27 @@ var structured *goerrkit.Error
 fmt.Println(errors.As(err, &structured))   // true
 fmt.Println(structured.Code())             // internal (before WithCode is called)
 ```
+
+## Cutting `if err != nil` boilerplate
+
+Three generic helpers cover the most common patterns:
+
+```go
+// Must — panic with a structured error at startup if something is unrecoverable.
+cfg  := goerrkit.Must(config.Load("app.yaml"))
+port := goerrkit.Must(strconv.Atoi(os.Getenv("PORT")))
+
+// Try — ok-idiom without declaring an error variable.
+user, ok := goerrkit.Try(store.Find(id))
+if !ok {
+    return defaultUser
+}
+
+// Catch — inline fallback value when you do not need the error.
+name := goerrkit.Catch(func() (string, error) { return store.UserName(id) }, "anonymous")
+```
+
+See [Examples → Must, Try, and Catch](/docs/examples/#must-try-and-catch) for more detail.
 
 ## Design goals
 
