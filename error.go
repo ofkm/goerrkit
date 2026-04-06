@@ -51,7 +51,7 @@ func Wrap(err error, message string) *Error {
 		wrapped.message = err.Error()
 	}
 
-	if existing, ok := err.(*Error); ok {
+	if existing := structuredError(err); existing != nil {
 		wrapped.code = existing.Code()
 		wrapped.publicMessage = existing.publicMessage
 		wrapped.meta = existing.Meta()
@@ -125,12 +125,7 @@ func CodeOf(err error) Code {
 	if err == nil {
 		return ""
 	}
-	if structured, ok := err.(*Error); ok {
-		return structured.Code()
-	}
-
-	var structured *Error
-	if errors.As(err, &structured) {
+	if structured := structuredError(err); structured != nil {
 		return structured.Code()
 	}
 
@@ -375,7 +370,7 @@ func normalize(err error) *Error {
 	if err == nil {
 		return New("")
 	}
-	if structured, ok := err.(*Error); ok {
+	if structured := structuredError(err); structured != nil {
 		return structured.clone()
 	}
 
@@ -399,6 +394,19 @@ func normalize(err error) *Error {
 	}
 
 	return normalized
+}
+
+func structuredError(err error) *Error {
+	if err == nil {
+		return nil
+	}
+
+	var structured *Error
+	if errors.As(err, &structured) {
+		return structured
+	}
+
+	return nil
 }
 
 func cloneMetadata(meta Metadata) Metadata {

@@ -89,7 +89,7 @@ func Write(w http.ResponseWriter, err error, opts ...Option) error {
 				Message: "internal error",
 			},
 		}
-		body, _ = json.Marshal(resp)
+		body = []byte(`{"error":{"code":"internal","message":"internal error"}}`)
 	}
 
 	if w.Header().Get("Content-Type") == "" {
