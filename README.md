@@ -29,6 +29,8 @@ Build the static site with:
 hugo --source docs
 ```
 
+The production docs site is deployed at `https://goerrkit.ofkm.dev/`, so the Hugo site base URL in [`docs/hugo.yaml`](/Users/kmendell/code/ofkm/goerrkit/docs/hugo.yaml) is set to that root domain. If the docs move to a different host later, update the base URL or pass `--baseURL` during the deploy build.
+
 ## API flow
 
 ```go
