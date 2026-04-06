@@ -52,3 +52,7 @@ if errors.Is(joined, errB) {
 	// still works with the standard library
 }
 ```
+
+## Gin + Huma
+
+If you want a full web-service example with Gin plus the official Huma Gin adapter, see [Gin + Huma](/docs/gin-huma/).
