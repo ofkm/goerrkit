@@ -1,5 +1,6 @@
-{{/* Render raw svg icon from hugo.Data. */}}
-{{- $icon := index hugo.Data.icons .name -}}
+{{/* Render raw svg icon from the local vendored icon map. */}}
+{{- $icons := partialCached "utils/icons.html" "hextra-icons" -}}
+{{- $icon := index $icons .name -}}
 
 {{- if not $icon -}}
   {{ errorf "icon %q not found" .name }}

@@ -13,7 +13,8 @@ or
 */ -}}
 
 {{- $name := .Get "name" | default (.Get 0) -}}
-{{- $icon := index hugo.Data.icons $name -}}
+{{- $icons := partialCached "utils/icons.html" "hextra-icons" -}}
+{{- $icon := index $icons $name -}}
 {{- $attributes := .Get "attributes" | default "height=1em"}}
 
 {{- if not $icon -}}
